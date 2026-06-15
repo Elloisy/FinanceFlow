@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanceFlow | Gestão Financeira</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --success: #10B981;
+            --danger: #EF4444;
+            --dark: #111827;
+            --gray: #6B7280;
+            --light: #F3F4F6;
+            --white: #FFFFFF;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--light); color: var(--dark); }
+        .btn { background: var(--primary); color: var(--white); border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .btn:hover { background: var(--primary-hover); }
+        .hidden { display: none !important; }
+
+        #landing { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; background: linear-gradient(135deg, #e0e7ff 0%, #ffffff 100%); }
+        #landing h1 { font-size: 3rem; color: var(--primary); margin-bottom: 10px; }
+        #landing p { font-size: 1.2rem; color: var(--gray); margin-bottom: 30px; max-width: 600px; }
+
+        #login-modal { background: var(--white); padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); max-width: 400px; width: 100%; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #D1D5DB; border-radius: 8px; outline: none; }
+
+        #app { display: flex; height: 100vh; }
+        aside { width: 250px; background: var(--white); padding: 20px; border-right: 1px solid #E5E7EB; display: flex; flex-direction: column; }
+        .logo { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-bottom: 40px; }
+        .nav-item { padding: 12px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; color: var(--gray); font-weight: 600; }
+        .nav-item:hover, .nav-item.active { background: var(--light); color: var(--primary); }
+
+        main { flex: 1; padding: 40px; overflow-y: auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .card h3 { font-size: 0.9rem; color: var(--gray); margin-bottom: 10px; }
+        .card .value { font-size: 1.8rem; font-weight: 700; }
+        .text-success { color: var(--success); }
+        .text-danger { color: var(--danger); }
+
+
+        
+        .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; min-width: 0; }
+        .chart-container { background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); min-width: 0; min-height: 0; overflow: hidden; }
+
+        @media (max-width: 768px) {
+            #app { flex-direction: column; }
+            aside { width: 100%; border-right: none; border-bottom: 1px solid #E5E7EB; padding: 10px; }
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="landing">
+        <h1>FinanceFlow</h1>
+        <p>Acompanhe rendas, gastos e investimentos de forma visual, simples e inteligente.</p>
+        
+        <div id="login-modal">
+            <h2 style="margin-bottom: 20px;">Acessar Conta</h2>
+            
+            <div id="step-email">
+                <div class="input-group">
+                    <label>E-mail</label>
+                    <input type="email" id="email-input" placeholder="seu@email.com">
+                </div>
+                <button class="btn" style="width: 100%;" onclick="enviarCodigo()">Receber Código</button>
+            </div>
+
+            <div id="step-otp" class="hidden">
+                <p style="font-size: 0.85rem; color: var(--success); margin-bottom: 5px; font-weight: 600;">Código enviado para o seu e-mail!</p>
+                <p style="font-size: 0.75rem; color: var(--gray); margin-bottom: 20px;">Não recebeu? Verifique também a sua pasta de Spam ou Lixo Eletrônico.</p>
+                
+                <div class="input-group">
+                    <label>Código de Verificação</label>
+                    <input type="text" id="otp-input" placeholder="000000">
+                </div>
+                <button class="btn" style="width: 100%;" onclick="validarLogin()">Entrar no Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app" class="hidden">
+        <aside>
+            <div class="logo">FinanceFlow</div>
+            <div class="nav-item active" id="menu-dashboard" onclick="mudarAba('dashboard')">Dashboard</div>
+            <div class="nav-item" id="menu-investimentos" onclick="mudarAba('investimentos')">Investimentos</div>
+            <div class="nav-item" id="menu-relatorios" onclick="mudarAba('relatorios')">Relatórios</div>
+            
+            <div class="nav-item" onclick="fazerLogout()" style="color: var(--danger); margin-top: auto; border-top: 1px solid #E5E7EB; padding-top: 15px;">
+                🚪 Sair da Conta
+            </div>
+        </aside>
+
+        <main>
+            <div id="aba-dashboard">
+                <header style="flex-wrap: wrap; gap: 15px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <h2>Visão Geral</h2>
+                        <button class="btn" style="background: var(--dark);" onclick="abrirModal()">+ Nova Transação</button>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: center; align-items: center; gap: 15px; background: var(--white); padding: 10px 20px; border-radius: 8px; width: 100%; border: 1px solid #E5E7EB;">
+                        <button onclick="mudarMes(-1)" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--primary);">❮</button>
+                        <span id="texto-mes-ano" style="font-weight: 600; min-width: 150px; text-align: center; color: var(--gray);">Carregando...</span>
+                        <button onclick="mudarMes(1)" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--primary);">❯</button>
+                    </div>
+                </header>
+
+                <div class="cards-grid">
+                    <div class="card">
+                        <h3>Saldo Atual (Acumulado)</h3>
+                        <div class="value" id="saldo-atual">R$ 0,00</div>
+                        <div id="balanco-mes" style="font-size: 0.9rem; margin-top: 8px; font-weight: 600;"></div>
+                    </div>
+                    <div class="card"><h3>Rendas (Mês)</h3><div class="value text-success" id="rendas-mes">R$ 0,00</div></div>
+                    <div class="card"><h3>Gastos (Mês)</h3><div class="value text-danger" id="gastos-mes">R$ 0,00</div></div>
+                    <div class="card"><h3>Total Investido</h3><div class="value" style="color: var(--primary);" id="total-investido">R$ 0,00</div></div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                            <h3 style="margin-bottom: 0; color: var(--gray);">Evolução Financeira</h3>
+                            <select id="tipo-grafico-linha" onchange="carregarDashboard()" style="padding: 6px 12px; border: 1px solid #E5E7EB; border-radius: 6px; font-family: inherit; color: var(--dark); outline: none; font-size: 0.85rem;">
+                                <option value="acumulado">Saldo Acumulado</option>
+                                <option value="balanco">Balanço do Mês</option>
+                                <option value="gastos">Gastos Mensais</option>
+                            </select>
+                        </div>
+                        <div style="position: relative; height: 300px; width: 100%;">
+                            <canvas id="lineChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <h3 style="margin-bottom: 15px; color: var(--gray);">Gastos por Categoria</h3>
+                        <div style="position: relative; height: 300px; width: 100%;">
+                            <canvas id="pieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray);">Últimas Transações</h3>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead><tr style="border-bottom: 1px solid #E5E7EB; color: var(--gray);"><th style="padding: 12px;">Data</th><th style="padding: 12px;">Descrição</th><th style="padding: 12px;">Categoria</th><th style="padding: 12px;">Tags</th><th style="padding: 12px;">Valor</th><th style="padding: 12px; text-align: right;">Ação</th></tr></thead>
+                            <tbody id="tabela-historico"></tbody>
+                        </table>
+                    </div>
+                </div>
+                    
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 20px;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray);">Últimos Investimentos</h3>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead><tr style="border-bottom: 1px solid #E5E7EB; color: var(--gray);"><th style="padding: 12px;">Data</th><th style="padding: 12px;">Ativo</th><th style="padding: 12px; text-align: right;">Valor Aplicado</th></tr></thead>
+                            <tbody id="tabela-investimentos-dash"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <div id="aba-investimentos" class="hidden">
+                <header>
+                    <h2>Meus Investimentos</h2>
+                    <button class="btn" style="background: var(--success);" onclick="abrirModalInvestimento()">+ Registrar Investimento</button>
+                </header>
+
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px; display: flex; flex-direction: column; align-items: center;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray); width: 100%; text-align: left;">Composição da Carteira</h3>
+                    <div style="width: 100%; max-width: 400px; height: 300px;">
+                        <canvas id="chartInvestimentos"></canvas>
+                    </div>
+                </div>
+
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray);">Extrato de Aportes</h3>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead><tr style="border-bottom: 1px solid #E5E7EB; color: var(--gray);"><th style="padding: 12px;">Data</th><th style="padding: 12px;">Ativo</th><th style="padding: 12px;">Valor Aplicado</th><th style="padding: 12px; text-align: right;">Ação</th></tr></thead>
+                            <tbody id="tabela-investimentos"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+
+            <div id="aba-relatorios" class="hidden">
+                <header>
+                    <h2>Relatórios e Projeções</h2>
+                </header>
+
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray);">Simulador de Metas</h3>
+                    <p style="color: var(--gray); margin-bottom: 20px; font-size: 0.95rem;">
+                        Calcule o horizonte de tempo necessário para atingir os seus objetivos financeiros utilizando juros simples.
+                    </p>
+                    
+                    <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px;">
+                        <div class="input-group" style="flex: 1; min-width: 200px;">
+                            <label>Nome do Projeto</label>
+                            <input type="text" id="nome-meta" placeholder="Ex: Amortização do Imóvel" value="Amortização do Imóvel">
+                        </div>
+                        <div class="input-group" style="flex: 1; min-width: 200px;">
+                            <label>Valor Alvo (R$)</label>
+                            <input type="number" id="valor-meta" placeholder="Ex: 50000" step="100">
+                        </div>
+                        <div class="input-group" style="flex: 1; min-width: 200px;">
+                            <label>Aporte Mensal Previsto (R$)</label>
+                            <input type="number" id="aporte-mensal-meta" placeholder="Ex: 1500" step="100">
+                        </div>
+                    </div>
+                    
+                    <button class="btn" style="background: var(--primary);" onclick="calcularProjecao()">Calcular Projeção</button>
+                    
+                    <div id="resultado-projecao" style="margin-top: 20px; padding: 15px; background: var(--light); border-radius: 8px; font-weight: 500; color: var(--dark); display: none; line-height: 1.5;">
+                        </div>
+                </div>
+                <div style="background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px;">
+                    <h3 style="margin-bottom: 15px; color: var(--gray);">Amortização Inteligente</h3>
+                    <p style="color: var(--gray); margin-bottom: 20px; font-size: 0.95rem;">
+                        Simule o impacto de injeções extras de capital  por mês para redução do prazo de financiamento e diminuição da curva de juros.
+                    </p>
+                    
+                    <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px;">
+                        <div class="input-group" style="flex: 1; min-width: 150px;">
+                            <label>Saldo Devedor (R$)</label>
+                            <input type="number" id="valor-financiamento" placeholder="Ex: 250000" step="1000" value="250000">
+                        </div>
+                        <div class="input-group" style="flex: 1; min-width: 150px;">
+                            <label>Taxa Anual (%)</label>
+                            <input type="number" id="taxa-juros-anual" placeholder="Ex: 8.5" step="0.1" value="8.5">
+                        </div>
+                        <div class="input-group" style="flex: 1; min-width: 150px;">
+                            <label>Prazo Restante (Meses)</label>
+                            <input type="number" id="prazo-financiamento" placeholder="Ex: 360" step="1" value="360">
+                        </div>
+                        <div class="input-group" style="flex: 1; min-width: 150px;">
+                            <label>Amortização Extra/Mês (R$)</label>
+                            <input type="number" id="aporte-extra-mensal" placeholder="Ex: 1000" step="100" value="1000">
+                        </div>
+                        
+                        <div class="input-group" style="flex: 1; min-width: 150px;">
+                            <label>Sistema</label>
+                            <select id="sistema-amortizacao" style="width: 100%; padding: 10px; border: 1px solid #E5E7EB; border-radius: 8px; font-family: inherit; color: var(--dark); background-color: var(--white); outline: none;">
+                                <option value="SAC">SAC</option>
+                                <option value="PRICE">Price</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <button class="btn" style="background: var(--primary);" onclick="calcularAmortizacao()">Comparar Cenários</button>
+                    
+                    <div id="resultado-amortizacao" style="margin-top: 25px; display: none;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                            <div style="padding: 15px; background: var(--light); border-radius: 8px; border-left: 4px solid var(--gray);">
+                                <h4 style="font-size: 0.85rem; color: var(--gray); margin-bottom: 5px;">Cenário Padrão (Sem Aportes)</h4>
+                                <div id="res-padrao-parcela" style="font-weight: 700; font-size: 1.2rem; color: var(--dark); margin-bottom: 5px;"></div>
+                                <div id="res-padrao-juros" style="font-weight: 600; font-size: 1rem; color: var(--danger);"></div>
+                                <div id="res-padrao-tempo" style="font-size: 0.9rem; color: var(--gray); margin-top: 5px;"></div>
+                            </div>
+                            <div style="padding: 15px; background: #E0E7FF; border-radius: 8px; border-left: 4px solid var(--primary);">
+                                <h4 style="font-size: 0.85rem; color: var(--primary); margin-bottom: 5px;">Cenário Otimizado (Com Aportes)</h4>
+                                <div id="res-otimizado-parcela" style="font-weight: 700; font-size: 1.2rem; color: var(--primary); margin-bottom: 5px;"></div>
+                                <div id="res-otimizado-juros" style="font-weight: 600; font-size: 1rem; color: var(--success);"></div>
+                                <div id="res-otimizado-tempo" style="font-size: 0.9rem; color: var(--primary); margin-top: 5px;"></div>
+                            </div>
+                        </div>
+                        
+                        <div style="width: 100%; height: 300px;">
+                            <canvas id="chartAmortizacao"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <div id="modal-transacao" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000;">
+    <div style="background: white; padding: 30px; border-radius: 12px; width: 100%; max-width: 400px;">
+        <h2 style="margin-bottom: 20px;">Nova Transação</h2>
+        
+        <div class="input-group">
+            <label>Tipo</label>
+            <select id="tipo" onchange="atualizarCategorias()" style="width: 100%; padding: 10px; border: 1px solid #E5E7EB; border-radius: 8px; font-family: inherit; color: var(--dark); background-color: var(--white); outline: none;">
+                <option value="renda">Renda (+)</option>
+                <option value="gasto">Gasto (-)</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>Valor (R$)</label>
+            <input type="number" id="valor-transacao" step="0.01" placeholder="0.00">
+        </div>
+
+        <div class="input-group">
+            <label>Categoria</label>
+            <select id="categoria" style="width: 100%; padding: 10px; border: 1px solid #E5E7EB; border-radius: 8px; font-family: inherit; color: var(--dark); background-color: var(--white); outline: none;">
+                </select>
+        </div>
+
+        <div class="input-group">
+            <label>Tags / Detalhes (Opcional)</label>
+            <input type="text" id="tags-transacao" placeholder="Ex: Combustível, Substrato, Veterinário">
+        </div>
+
+        <div class="input-group">
+            <label>Data</label>
+            <input type="date" id="data-transacao">
+        </div>
+
+        <div class="input-group">
+            <label>Descrição (Opcional)</label>
+            <input type="text" id="descricao-transacao" placeholder="Ex: Conta de luz">
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn" style="background: var(--gray); flex: 1;" onclick="fecharModal()">Cancelar</button>
+            <button class="btn" style="flex: 1;" onclick="salvarTransacao()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-investimento" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000;">
+    <div style="background: white; padding: 30px; border-radius: 12px; width: 100%; max-width: 400px;">
+        <h2 style="margin-bottom: 20px;">Novo Investimento</h2>
+        
+        <div class="input-group">
+            <label>Ativo (Ex: Tesouro Selic, CDB, FIIs)</label>
+            <input type="text" id="tipo-investimento" placeholder="Nome do ativo">
+        </div>
+
+        <div class="input-group">
+            <label>Valor Aplicado (R$)</label>
+            <input type="number" id="valor-investimento" step="0.01" placeholder="0.00">
+        </div>
+
+        <div class="input-group">
+            <label>Data da Aplicação</label>
+            <input type="date" id="data-investimento">
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn" style="background: var(--gray); flex: 1;" onclick="fecharModalInvestimento()">Cancelar</button>
+            <button class="btn" style="flex: 1; background: var(--success);" onclick="salvarInvestimento()">Registrar Investimento</button>
+        </div>
+    </div>
+</div>
+
+    </div>
+     
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> 
+    <script> // INÍCIO JAVA
+        console.log("Iniciando o script do FinanceFlow...");
+        
+        const supabaseUrl = 'https://lkgdwiplfimutvhustml.supabase.co';
+        
+        // Chave Supabase
+        const supabaseKey = 'sb_publishable__6NHF-9rs9GWmvOKvnSIqQ_KptkeHOD'; 
+        
+        
+        const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        async function enviarCodigo() {
+            console.log("A função enviarCodigo foi acionada!");
+            const email = document.getElementById('email-input').value;
+            
+            if(!email) {
+                alert('Por favor, digite um e-mail válido.');
+                return;
+            }
+
+            console.log("A solicitar código ao Supabase...");
+            
+            
+            const { data, error } = await supabaseClient.auth.signInWithOtp({
+                email: email,
+                options: {
+                    shouldCreateUser: true
+                }
+            });
+
+            if (error) {
+                console.error("Erro reportado pelo Supabase:", error);
+                alert('Erro ao enviar o código: ' + error.message);
+                return;
+            }
+
+            document.getElementById('step-email').classList.add('hidden');
+            document.getElementById('step-otp').classList.remove('hidden');
+            console.log("Tudo certo! Tela do código liberada.");
+        }
+
+        async function validarLogin() {
+            const email = document.getElementById('email-input').value;
+            const otp = document.getElementById('otp-input').value;
+
+            
+            const { data: { session }, error } = await supabaseClient.auth.verifyOtp({
+                email: email,
+                token: otp,
+                type: 'email'
+            });
+
+            if (error) {
+                alert('Código inválido ou expirado. Tente novamente.');
+            } else {
+                document.getElementById('landing').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                 
+                carregarDashboard();
+            }
+        }
+
+
+        // 1. Variáveis globais para os gráficos
+let graficoPizza = null;
+let graficoLinha = null;
+let graficoInvestimentos = null;
+let graficoAmortizacao = null;
+
+// 2. Função para receber os dados banco e agrupar
+function atualizarGraficos(transacoes) {
+    // GRÁFICO DE PIZZA (Filtrado pelo Mês Selecionado) 
+    const mesFiltro = dataFiltro.getMonth();
+    const anoFiltro = dataFiltro.getFullYear();
+
+    // Filtra para pegar apenas despesas do tipo 'gasto' que pertencem ao mês e ano selecionados
+    const gastosMes = transacoes.filter(t => {
+        const dt = new Date(t.data + 'T00:00:00');
+        return t.tipo === 'gasto' && dt.getMonth() === mesFiltro && dt.getFullYear() === anoFiltro;
+    });
+
+    const totaisPorCategoria = {};
+
+    // Agrupa e soma os valores por categoria do mês atual
+    gastosMes.forEach(gasto => {
+        if (totaisPorCategoria[gasto.categoria]) {
+            totaisPorCategoria[gasto.categoria] += parseFloat(gasto.valor);
+        } else {
+            totaisPorCategoria[gasto.categoria] = parseFloat(gasto.valor);
+        }
+    });
+
+    const nomesCategorias = Object.keys(totaisPorCategoria);
+    const valoresCategorias = Object.values(totaisPorCategoria);
+
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    if (graficoPizza != null) graficoPizza.destroy(); 
+
+    const cores = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6'];
+
+    graficoPizza = new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+            labels: nomesCategorias.length > 0 ? nomesCategorias : ['Sem gastos'],
+            datasets: [{
+                data: valoresCategorias.length > 0 ? valoresCategorias : [1],
+                backgroundColor: cores.slice(0, nomesCategorias.length || 1),
+                borderWidth: 0
+            }]
+        },
+        options: { 
+            responsive: true,
+            maintainAspectRatio: false // <- Verifique se esta linha está aqui!
+        }
+    });
+
+    // GRÁFICO DE LINHA 
+    
+    
+    const tipoGrafico = document.getElementById('tipo-grafico-linha') ? document.getElementById('tipo-grafico-linha').value : 'acumulado';
+    
+    // 1. Organizar as transações da mais antiga para a mais nova
+    const transacoesCrescentes = [...transacoes].sort((a, b) => new Date(a.data) - new Date(b.data));
+    
+    const dadosPorMes = {};
+    let saldoAcumuladoHist = 0;
+
+    // 2. Calcular as trÊs métricas mês a mês (Saldo, Balanço e Gastos)
+    transacoesCrescentes.forEach(t => {
+        const mesAno = t.data.substring(0, 7); 
+        const valor = parseFloat(t.valor);
+        
+        
+        if (!dadosPorMes[mesAno]) {
+            dadosPorMes[mesAno] = { gastos: 0, balanco: 0, saldoFinal: 0 };
+        }
+        
+        if (t.tipo === 'renda') {
+            saldoAcumuladoHist += valor;
+            dadosPorMes[mesAno].balanco += valor;
+        } else if (t.tipo === 'gasto') {
+            saldoAcumuladoHist -= valor;
+            dadosPorMes[mesAno].gastos += valor;
+            dadosPorMes[mesAno].balanco -= valor;
+        } else if (t.tipo === 'investimento') {
+            saldoAcumuladoHist -= valor; 
+            dadosPorMes[mesAno].balanco -= valor; 
+        }
+        
+        dadosPorMes[mesAno].saldoFinal = saldoAcumuladoHist;
+    });
+
+    const labelsLinha = [];
+    const dadosLinha = [];
+    const mesesNomes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+    let corLinha = '#4F46E5'; 
+    let corFundo = 'rgba(79, 70, 229, 0.1)';
+    let labelGrafico = 'Saldo Acumulado';
+
+    // 3. Estrutura condicional do gráfico
+    Object.keys(dadosPorMes).forEach(mesAno => {
+        const partes = mesAno.split('-'); 
+        const ano = partes[0].substring(2); 
+        const mes = parseInt(partes[1]) - 1; 
+        
+        labelsLinha.push(`${mesesNomes[mes]}/${ano}`);
+        
+        // Se A então B...
+        if (tipoGrafico === 'acumulado') {
+            dadosLinha.push(dadosPorMes[mesAno].saldoFinal);
+            labelGrafico = 'Saldo Acumulado';
+            corLinha = '#4F46E5'; // Azul
+            corFundo = 'rgba(79, 70, 229, 0.1)';
+        } else if (tipoGrafico === 'balanco') {
+            dadosLinha.push(dadosPorMes[mesAno].balanco);
+            labelGrafico = 'Balanço do Mês';
+            corLinha = '#10B981'; // Verde
+            corFundo = 'rgba(16, 185, 129, 0.1)';
+        } else if (tipoGrafico === 'gastos') {
+            dadosLinha.push(dadosPorMes[mesAno].gastos);
+            labelGrafico = 'Gastos Mensais';
+            corLinha = '#EF4444'; // Vermelho
+            corFundo = 'rgba(239, 68, 68, 0.1)';
+        }
+    });
+
+    //  DESENHAR O GRÁFICO DE LINHA
+    const ctxLine = document.getElementById('lineChart').getContext('2d');
+    if (graficoLinha != null) graficoLinha.destroy();
+
+    graficoLinha = new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: labelsLinha.length > 0 ? labelsLinha : ['Mês Atual'],
+            datasets: [{
+                label: labelGrafico,
+                data: dadosLinha.length > 0 ? dadosLinha : [0],
+                borderColor: corLinha,
+                tension: 0.4,
+                fill: true,
+                backgroundColor: corFundo
+            }]
+        },
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false 
+        }
+    });
+}
+
+// Função para desenhar a composição da carteira 
+function atualizarGraficoInvestimentos(totaisPorAtivo) {
+    const nomesAtivos = Object.keys(totaisPorAtivo);
+    const valoresAtivos = Object.values(totaisPorAtivo);
+
+    const ctxInv = document.getElementById('chartInvestimentos').getContext('2d');
+    
+    // Evitar sobreposição do gráfico
+    if (graficoInvestimentos != null) graficoInvestimentos.destroy(); 
+
+    // cores distintas para investimentos (azul, verde e roxo)
+    const coresInv = ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B', '#14B8A6', '#EC4899', '#6366F1'];
+
+    graficoInvestimentos = new Chart(ctxInv, {
+        type: 'doughnut',
+        data: {
+            labels: nomesAtivos.length > 0 ? nomesAtivos : ['Sem aportes'],
+            datasets: [{
+                data: valoresAtivos.length > 0 ? valoresAtivos : [1],
+                backgroundColor: coresInv.slice(0, nomesAtivos.length || 1),
+                borderWidth: 0
+            }]
+        },
+        options: { 
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'right' } // legenda ao lado para facilitar a leitura
+            }
+        }
+    });
+}
+
+// Função Dinâmica de categorias
+function atualizarCategorias() {
+    const tipoSelecionado = document.getElementById('tipo').value;
+    const selectCategoria = document.getElementById('categoria');
+
+    // 1. Limpa o campo e coloca a opção padrão de instrução
+    selectCategoria.innerHTML = '<option value="" disabled selected>Selecione uma categoria...</option>';
+
+    // 2. Verifica os tipos de renda e gastos
+    if (tipoSelecionado === 'renda') {
+        selectCategoria.innerHTML += `
+            <option value="Salário / Renda Principal">Salário / Renda Principal</option>
+            <option value="Renda Extra">Renda Extra</option>
+            <option value="Rendimentos de Investimentos">Rendimentos de Investimentos</option>
+            <option value="Outras Rendas">Outras Rendas</option>
+        `;
+    } else if (tipoSelecionado === 'gasto') {
+        selectCategoria.innerHTML += `
+            <option value="Alimentação">Alimentação (Mercado, Padaria, etc)</option>
+            <option value="Moradia">Moradia (Contas, Aluguel, Internet, etc)</option>
+            <option value="Transporte">Transporte (Financiamento, Combustível, etc)</option>
+            <option value="Saúde">Saúde (Plano, Farmácia, Consultas, etc)</option>
+            <option value="Educação">Educação (Cursos, Materiais, etc)</option>
+            <option value="Casa">Casa (Manutenção, Insumos, etc)</option>
+            <option value="Pets">Pets</option>
+            <option value="Lazer e Hobbies">Lazer e Hobbies</option>
+            <option value="Outros Gastos">Outros Gastos</option>
+        `;
+    }
+}
+
+
+        // Abrir e fechar a janela
+function abrirModal() {
+    document.getElementById('modal-transacao').classList.remove('hidden');
+    // Força a atualização da lista
+    atualizarCategorias();
+}
+
+function fecharModal() {
+    document.getElementById('modal-transacao').classList.add('hidden');
+}
+
+// CONTROLO DE TEMPO (Filtro de Meses) 
+let dataFiltro = new Date(); // O sistema começa com a data de hoje
+const nomesMeses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+function atualizarTextoMes() {
+    const mes = nomesMeses[dataFiltro.getMonth()];
+    const ano = dataFiltro.getFullYear();
+    const elementoTexto = document.getElementById('texto-mes-ano');
+    if (elementoTexto) {
+        elementoTexto.innerText = `${mes} de ${ano}`;
+    }
+}
+
+function mudarMes(direcao) {
+    // A direção será -1 (mês anterior) ou 1 (próximo mês)
+    dataFiltro.setMonth(dataFiltro.getMonth() + direcao);
+    carregarDashboard(); // recalcular tudo com a nova data
+}
+
+// Função para salvar no Banco de Dados
+async function salvarTransacao() {
+    // 1. Pegar o usuário que está logado no momento
+    const { data: { user } } = await supabaseClient.auth.getUser();
+
+    // 2. 
+    const tipo = document.getElementById('tipo').value;
+    const valor = parseFloat(document.getElementById('valor-transacao').value);
+    const categoria = document.getElementById('categoria').value;
+    const tags = document.getElementById('tags-transacao').value;
+    const data = document.getElementById('data-transacao').value;
+    const descricao = document.getElementById('descricao-transacao').value;
+
+    if (!valor || !categoria || !data) {
+        return alert("Por favor, preencha o valor, a categoria e a data.");
+    }
+
+    // 3. Envia para a tabela 'transacoes' no Supabase
+    const { error } = await supabaseClient
+        .from('transacoes')
+        .insert([
+            {
+                user_id: user.id, 
+                tipo: tipo,
+                valor: valor,
+                categoria: categoria,
+                tags: tags,
+                data: data,
+                descricao: descricao
+            }
+        ]);
+
+    if (error) {
+        alert("Erro ao salvar: " + error.message);
+        console.error(error);
+    } else {
+        alert("Transação salva com sucesso!");
+        fecharModal();
+        carregarDashboard();
+        
+        // Limpa os campos para a próxima 
+        document.getElementById('valor-transacao').value = '';
+        document.getElementById('categoria').value = '';
+        document.getElementById('tags-transacao').value = '';
+        document.getElementById('descricao-transacao').value = '';
+    }
+}
+
+async function carregarDashboard() {
+    console.log("A buscar dados financeiros...");
+
+    const formatarMoeda = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    // 1. Pede ao Supabase todas as transações do utilizador logado
+    const { data: transacoes, error } = await supabaseClient
+        .from('transacoes')
+        .select('*');
+
+    if (error) {
+        console.error("Erro ao buscar transações:", error);
+        return;
+    }
+
+    // Captura o mês e o ano do filtro logo no início para usar em todos os cálculos
+    const mesFiltro = dataFiltro.getMonth();
+    const anoFiltro = dataFiltro.getFullYear();
+
+    // 2. Buscar, Somar e Listar Investimentos (Filtrados até o mês selecionado)
+    const { data: investimentos, error: erroInv } = await supabaseClient
+        .from('investimentos')
+        .select('*');
+
+    const tbodyInv = document.getElementById('tabela-investimentos');
+    if (tbodyInv) tbodyInv.innerHTML = ''; 
+    
+    let totalInvestidoAcumulado = 0;
+    let totalInvestidoMes = 0;
+
+    if (!erroInv && investimentos) {
+        const invFiltrados = investimentos.filter(inv => {
+            const dataInv = new Date(inv.data_aplicacao + 'T00:00:00');
+            return (dataInv.getFullYear() < anoFiltro) || 
+                   (dataInv.getFullYear() === anoFiltro && dataInv.getMonth() <= mesFiltro);
+        });
+
+        const invOrdenados = invFiltrados.sort((a, b) => new Date(b.data_aplicacao) - new Date(a.data_aplicacao));
+
+        // Objeto para agrupar os valores por tipo de ativo
+        const totaisPorAtivo = {};
+
+        invOrdenados.forEach(inv => {
+            const valorInv = parseFloat(inv.valor_investido);
+            totalInvestidoAcumulado += valorInv;
+
+            // Verifica se o investimento foi feito no mês exato do filtro
+            const dataInvObj = new Date(inv.data_aplicacao + 'T00:00:00');
+            if (dataInvObj.getMonth() === mesFiltro && dataInvObj.getFullYear() === anoFiltro) {
+                totalInvestidoMes += valorInv;
+            }
+
+            // Lógica de agrupamento 
+            if (totaisPorAtivo[inv.tipo_investimento]) {
+                totaisPorAtivo[inv.tipo_investimento] += parseFloat(inv.valor_investido);
+            } else {
+                totaisPorAtivo[inv.tipo_investimento] = parseFloat(inv.valor_investido);
+            }
+
+            if (tbodyInv) {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid #E5E7EB';
+
+                const dataObj = new Date(inv.data_aplicacao + 'T00:00:00'); 
+                const dataFormatada = dataObj.toLocaleDateString('pt-BR');
+                
+                tr.innerHTML = `
+                    <td style="padding: 12px; color: var(--gray);">${dataFormatada}</td>
+                    <td style="padding: 12px; font-weight: 600;">${inv.tipo_investimento}</td>
+                    <td style="padding: 12px; color: var(--primary); font-weight: 600;">
+                        ${formatarMoeda(parseFloat(inv.valor_investido))}
+                    </td>
+                    <td style="padding: 12px; text-align: right;">
+                        <button onclick="excluirInvestimento('${inv.id}')" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.2rem;" title="Excluir">🗑️</button>
+                    </td>
+                `;
+                tbodyInv.appendChild(tr);
+            }
+        });
+
+        // função que desenha o gráfico, passando os dados agrupados
+        atualizarGraficoInvestimentos(totaisPorAtivo);
+    } else {
+        // Se não houver dados, desenha um gráfico vazio
+        atualizarGraficoInvestimentos({});
+    }
+
+    const elementTotalInvestido = document.getElementById('total-investido');
+    if (elementTotalInvestido) {
+        elementTotalInvestido.innerText = formatarMoeda(totalInvestidoAcumulado);
+    }
+
+    // 3. Matemática das Transações (Rendas e Gastos)
+    atualizarTextoMes(); 
+
+    let saldoAcumuladoPeriodo = 0;
+    let totalRendasMes = 0;
+    let totalGastosMes = 0;
+
+    transacoes.forEach(t => {
+        const valor = parseFloat(t.valor);
+        const dataTransacao = new Date(t.data + 'T00:00:00');
+        
+        // REGRA 1 (Balanço Acumulado): Aconteceu no passado ou no mês atual do filtro?
+        const ehPassadoOuMesFiltro = (dataTransacao.getFullYear() < anoFiltro) || 
+                                     (dataTransacao.getFullYear() === anoFiltro && dataTransacao.getMonth() <= mesFiltro);
+
+        // REGRA 2 (Fluxo Mensal): Aconteceu exatamente no mês do filtro?
+        const ehMesFiltro = (dataTransacao.getMonth() === mesFiltro && dataTransacao.getFullYear() === anoFiltro);
+
+        if (t.tipo === 'renda') {
+            if (ehPassadoOuMesFiltro) saldoAcumuladoPeriodo += valor;
+            if (ehMesFiltro) totalRendasMes += valor;
+        } else if (t.tipo === 'gasto') {
+            if (ehPassadoOuMesFiltro) saldoAcumuladoPeriodo -= valor;
+            if (ehMesFiltro) totalGastosMes += valor;
+        }
+    });
+
+    // Atualiza os Cards  com as regras temporais
+    document.getElementById('saldo-atual').innerText = formatarMoeda(saldoAcumuladoPeriodo - totalInvestidoAcumulado);
+    document.getElementById('rendas-mes').innerText = '+ ' + formatarMoeda(totalRendasMes);
+    document.getElementById('gastos-mes').innerText = '- ' + formatarMoeda(totalGastosMes);
+    
+    // Cálculo do Resultado Operacional do Mês 
+    const balancoMes = totalRendasMes - totalGastosMes - totalInvestidoMes;
+    const elementoBalanco = document.getElementById('balanco-mes');
+    
+    if (elementoBalanco) {
+        if (balancoMes > 0) {
+            elementoBalanco.innerHTML = `Balanço do Mês: <span style="color: var(--success);">+ ${formatarMoeda(balancoMes)}</span>`;
+        } else if (balancoMes < 0) {
+            // O próprio número já traz o sinal de negativo
+            elementoBalanco.innerHTML = `Balanço do Mês: <span style="color: var(--danger);">${formatarMoeda(balancoMes)}</span>`;
+        } else {
+            elementoBalanco.innerHTML = `Balanço do Mês: <span style="color: var(--gray);">${formatarMoeda(0)}</span>`;
+        }
+    }
+    
+    // Formata os investimentos para juntar com as transações e enviar ao gráfico
+    const investimentosFormatados = (investimentos || []).map(inv => ({
+        tipo: 'investimento',
+        valor: inv.valor_investido,
+        data: inv.data_aplicacao
+    }));
+    const todasMovimentacoes = [...transacoes, ...investimentosFormatados];
+
+    // Atualiza os Gráficos com TUDO junto
+    atualizarGraficos(todasMovimentacoes);
+
+    // Preencher a tabela de Investimentos do Dashboard ---
+    const tbodyInvDash = document.getElementById('tabela-investimentos-dash');
+    if (tbodyInvDash) {
+        tbodyInvDash.innerHTML = '';
+        
+        if (!erroInv && investimentos) {
+            // Filtra e ordena direto da base principal de investimentos
+            const invMes = investimentos.filter(inv => {
+                const d = new Date(inv.data_aplicacao + 'T00:00:00');
+                return d.getMonth() === mesFiltro && d.getFullYear() === anoFiltro;
+            }).sort((a, b) => new Date(b.data_aplicacao) - new Date(a.data_aplicacao));
+
+            if (invMes.length === 0) {
+                tbodyInvDash.innerHTML = '<tr><td colspan="3" style="padding: 12px; text-align: center; color: var(--gray);">Nenhum aporte registrado neste mês.</td></tr>';
+            } else {
+                invMes.forEach(inv => {
+                    const tr = document.createElement('tr');
+                    tr.style.borderBottom = '1px solid #E5E7EB';
+                    const dataFormatada = new Date(inv.data_aplicacao + 'T00:00:00').toLocaleDateString('pt-BR');
+                    
+                    tr.innerHTML = `
+                        <td style="padding: 12px; color: var(--gray);">${dataFormatada}</td>
+                        <td style="padding: 12px; font-weight: 600;">${inv.tipo_investimento}</td>
+                        <td style="padding: 12px; text-align: right; color: var(--primary); font-weight: 600;">
+                            ${formatarMoeda(parseFloat(inv.valor_investido))}
+                        </td>
+                    `;
+                    tbodyInvDash.appendChild(tr);
+                });
+            }
+        }
+    }
+
+    // 4. Atualiza a Tabela de Histórico de Transações (Filtrada para o mês selecionado)
+    const tbody = document.getElementById('tabela-historico');
+    if (tbody) {
+        tbody.innerHTML = ''; 
+
+        // Filtra para exibir na tabela apenas os lançamentosc daquele mês
+        const transacoesMes = transacoes.filter(t => {
+            const dataTransacao = new Date(t.data + 'T00:00:00');
+            return dataTransacao.getMonth() === mesFiltro && dataTransacao.getFullYear() === anoFiltro;
+        });
+
+        const transacoesOrdenadas = transacoesMes.sort((a, b) => new Date(b.data) - new Date(a.data));
+
+        transacoesOrdenadas.forEach(t => {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #E5E7EB';
+            
+            const corValor = t.tipo === 'renda' ? 'var(--success)' : 'var(--danger)';
+            const sinal = t.tipo === 'renda' ? '+' : '-';
+
+            const dataObj = new Date(t.data + 'T00:00:00'); 
+            const dataFormatada = dataObj.toLocaleDateString('pt-BR');
+            
+            const tagVisual = t.tags ? `<span style="background: #E0E7FF; color: var(--primary); padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 600;">#${t.tags}</span>` : '---';
+
+            tr.innerHTML = `
+                <td style="padding: 12px; color: var(--gray);">${dataFormatada}</td>
+                <td style="padding: 12px; font-weight: 600;">${t.descricao || '---'}</td>
+                <td style="padding: 12px;">
+                    <span style="background: var(--light); padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; color: var(--gray);">
+                        ${t.categoria}
+                    </span>
+                </td>
+                <td style="padding: 12px;">${tagVisual}</td>
+                <td style="padding: 12px; color: ${corValor}; font-weight: 600;">
+                    ${sinal} ${formatarMoeda(parseFloat(t.valor))}
+                </td>
+                <td style="padding: 12px; text-align: right;">
+                    <button onclick="excluirTransacao('${t.id}')" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.2rem;" title="Excluir">🗑️</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    console.log("Dashboard atualizado com sucesso!");
+}
+
+// --- Função para Excluir Transação ---
+async function excluirTransacao(idTransacao) {
+    // confirmação para evitar cliques acidentais
+    const confirmar = confirm("Tem certeza que deseja excluir esta transação?");
+    if (!confirmar) return;
+
+    console.log("A excluir transação ID:", idTransacao);
+
+    // Manda o Supabase deletar a linha que tem este ID específico
+    const { error } = await supabaseClient
+        .from('transacoes')
+        .delete()
+        .eq('id', idTransacao);
+
+    if (error) {
+        alert("Erro ao excluir: " + error.message);
+        console.error(error);
+    } else {
+        // Se deu certo, chama o motor do Dashboard para recalcular tudo
+        carregarDashboard();
+    }
+}
+
+// --- Função para Excluir Investimento ---
+async function excluirInvestimento(idInvestimento) {
+    const confirmar = confirm("Tem certeza que deseja excluir este aporte?");
+    if (!confirmar) return;
+
+    console.log("A excluir investimento ID:", idInvestimento);
+
+    const { error } = await supabaseClient
+        .from('investimentos')
+        .delete()
+        .eq('id', idInvestimento);
+
+    if (error) {
+        alert("Erro ao excluir: " + error.message);
+        console.error(error);
+    } else {
+        // Recalcula o dashboard para atualizar o card e remover a linha da tabela
+        carregarDashboard();
+    }
+}
+
+// --- Função para Fazer Logout ---
+async function fazerLogout() {
+    console.log("A encerrar sessão...");
+
+    // 1. Avisa o Supabase para sair da a sessão atual
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        alert("Erro ao sair da conta: " + error.message);
+        console.error(error);
+        return;
+    }
+
+    // 2. Esconde o Dashboard e mostra a tela de Login
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('landing').classList.remove('hidden');
+
+    // 3. Limpa os campos de e-mail e código para o próximo login
+    document.getElementById('email-input').value = '';
+    document.getElementById('otp-input').value = '';
+    
+    // 4. Garante que a tela de login volta para o passo do e-mail
+    document.getElementById('step-email').classList.remove('hidden');
+    document.getElementById('step-otp').classList.add('hidden');
+
+    console.log("Sessão encerrada com sucesso!");
+}
+
+// --- Funções do Módulo de Investimentos ---
+function abrirModalInvestimento() {
+    document.getElementById('modal-investimento').classList.remove('hidden');
+}
+
+function fecharModalInvestimento() {
+    document.getElementById('modal-investimento').classList.add('hidden');
+}
+
+async function salvarInvestimento() {
+    const { data: { user } } = await supabaseClient.auth.getUser();
+
+    const tipo = document.getElementById('tipo-investimento').value;
+    const valor = parseFloat(document.getElementById('valor-investimento').value);
+    const data = document.getElementById('data-investimento').value;
+
+    if (!tipo || !valor || !data) {
+        return alert("Por favor, preencha todos os campos do investimento.");
+    }
+
+    // Envia para a tabela 'investimentos' (e não 'transacoes')
+    const { error } = await supabaseClient
+        .from('investimentos')
+        .insert([{
+            user_id: user.id,
+            tipo_investimento: tipo,
+            valor_investido: valor,
+            data_aplicacao: data
+        }]);
+
+    if (error) {
+        alert("Erro ao salvar investimento: " + error.message);
+        console.error(error);
+    } else {
+        fecharModalInvestimento();
+        
+        // Limpa os campos
+        document.getElementById('tipo-investimento').value = '';
+        document.getElementById('valor-investimento').value = '';
+        
+        // Atualiza a tela 
+        carregarDashboard();
+    }
+}
+
+// --- Função de Navegação SPA ---
+function mudarAba(nomeDaAba) {
+    // Esconde todas as abas
+    document.getElementById('aba-dashboard').classList.add('hidden');
+    document.getElementById('aba-investimentos').classList.add('hidden');
+    document.getElementById('aba-relatorios').classList.add('hidden');
+    
+    // Remove o destaque de todos os menus
+    document.getElementById('menu-dashboard').classList.remove('active');
+    document.getElementById('menu-investimentos').classList.remove('active');
+    document.getElementById('menu-relatorios').classList.remove('active');
+
+    // Mostra apenas a aba e o menu solicitados
+    document.getElementById('aba-' + nomeDaAba).classList.remove('hidden');
+    document.getElementById('menu-' + nomeDaAba).classList.add('active');
+}
+
+// --- Simulador de Projeções ---
+function calcularProjecao() {
+    const nome = document.getElementById('nome-meta').value || 'Seu Objetivo';
+    const valorAlvo = parseFloat(document.getElementById('valor-meta').value);
+    const aporte = parseFloat(document.getElementById('aporte-mensal-meta').value);
+    const resultadoDiv = document.getElementById('resultado-projecao');
+
+    if (!valorAlvo || !aporte || aporte <= 0) {
+        alert("Por favor, preencha o valor alvo e um aporte mensal válido (maior que zero).");
+        return;
+    }
+
+    // Matemática básica de projeção linear
+    const mesesNecessarios = Math.ceil(valorAlvo / aporte);
+    const anos = Math.floor(mesesNecessarios / 12);
+    const meses = mesesNecessarios % 12;
+
+    let tempoTexto = "";
+    if (anos > 0) tempoTexto += `${anos} ano(s) e `;
+    tempoTexto += `${meses} mês(es)`;
+
+    // Formatação visual para o relatório
+    resultadoDiv.style.display = 'block';
+    resultadoDiv.innerHTML = `
+        🎯 Para consolidar o projeto <strong>"${nome}"</strong> totalizando <strong>${valorAlvo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>:<br><br>
+        Mantendo um ritmo de fluxo de caixa de <strong>${aporte.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong> por mês, a sua meta será atingida num prazo estimado de <span style="color: var(--primary); font-size: 1.1rem; font-weight: 700;">${tempoTexto}</span> (${mesesNecessarios} meses totais).
+    `;
+}
+
+// --- Simulador Avançado de Amortização (SAC e Price) ---
+function calcularAmortizacao() {
+    const formatarMoeda = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    
+    const valorFinanciado = parseFloat(document.getElementById('valor-financiamento').value);
+    const taxaAnual = parseFloat(document.getElementById('taxa-juros-anual').value);
+    const prazoMeses = parseInt(document.getElementById('prazo-financiamento').value);
+    const aporteExtra = parseFloat(document.getElementById('aporte-extra-mensal').value) || 0;
+    const sistema = document.getElementById('sistema-amortizacao').value;
+
+    if (!valorFinanciado || !taxaAnual || !prazoMeses) {
+        return alert("Por favor, preencha o Saldo Devedor, a Taxa Anual e o Prazo.");
+    }
+
+    const taxaMensal = (taxaAnual / 100) / 12;
+    
+    // Cálculo da base de amortização dependendo do sistema
+    const amortizacaoFixaSAC = valorFinanciado / prazoMeses;
+    let parcelaFixaPrice = 0;
+    
+    if (sistema === 'PRICE') {
+        // Fórmula da anuidade (PMT) para a Tabela Price
+        parcelaFixaPrice = valorFinanciado * (taxaMensal * Math.pow(1 + taxaMensal, prazoMeses)) / (Math.pow(1 + taxaMensal, prazoMeses) - 1);
+    }
+
+    // --- Cenário 1 (Pagamento Normal) ---
+    let saldoNormal = valorFinanciado;
+    let totalJurosNormal = 0;
+    const dadosGraficoNormal = [valorFinanciado];
+
+    for (let i = 1; i <= prazoMeses; i++) {
+        let juros = saldoNormal * taxaMensal;
+        totalJurosNormal += juros;
+        
+        let amortizacaoMes = 0;
+        if (sistema === 'SAC') {
+            amortizacaoMes = amortizacaoFixaSAC;
+        } else {
+            amortizacaoMes = parcelaFixaPrice - juros;
+        }
+
+        saldoNormal -= amortizacaoMes;
+        
+        if (i % 12 === 0 || i === prazoMeses) {
+            dadosGraficoNormal.push(Math.max(0, saldoNormal));
+        }
+    }
+
+    // --- Cenário 2 (Estratégia de Redução de Prazo com Aportes) ---
+    let saldoExtra = valorFinanciado;
+    let totalJurosExtra = 0;
+    let mesesComExtra = 0;
+    const dadosGraficoExtra = [valorFinanciado];
+
+    while (saldoExtra > 0 && mesesComExtra < prazoMeses) {
+        mesesComExtra++;
+        let juros = saldoExtra * taxaMensal;
+        totalJurosExtra += juros;
+
+        let amortizacaoMes = 0;
+        if (sistema === 'SAC') {
+            amortizacaoMes = amortizacaoFixaSAC;
+        } else {
+            // Recalcula a amortização natural da Price com base no novo saldo reduzido
+            amortizacaoMes = parcelaFixaPrice - juros;
+        }
+
+        // Soma a amortização natural do contrato com o dinheiro extra
+        let amortizacaoTotalMes = amortizacaoMes + aporteExtra;
+        
+        if (amortizacaoTotalMes > saldoExtra) amortizacaoTotalMes = saldoExtra; 
+
+        saldoExtra -= amortizacaoTotalMes;
+        
+        if (mesesComExtra % 12 === 0 || saldoExtra <= 0) {
+            dadosGraficoExtra.push(Math.max(0, saldoExtra));
+        }
+    }
+
+    // --- Atualização da Interface Visual ---
+    document.getElementById('resultado-amortizacao').style.display = 'block';
+
+    // 1. Calcula matematicamente o valor da Parcela Inicial Regular (Mês 1)
+    let parcelaInicialRegular = 0;
+    if (sistema === 'SAC') {
+        // SAC
+        parcelaInicialRegular = amortizacaoFixaSAC + (valorFinanciado * taxaMensal);
+    } else {
+        // PRICE
+        parcelaInicialRegular = parcelaFixaPrice;
+    }
+
+    // 2. Preenche o Cartão do Cenário Padrão
+    document.getElementById('res-padrao-parcela').innerText = `Parcela Inicial: ${formatarMoeda(parcelaInicialRegular)}`;
+    document.getElementById('res-padrao-juros').innerText = `Total Juros: ${formatarMoeda(totalJurosNormal)}`;
+    document.getElementById('res-padrao-tempo').innerText = `Quitação em: ${prazoMeses} meses (${(prazoMeses/12).toFixed(1)} anos)`;
+
+    // 3. Preenche o Cartão do Cenário Otimizado
+    const desembolsoTotalInicial = parcelaInicialRegular + aporteExtra;
+    
+    document.getElementById('res-otimizado-parcela').innerHTML = `Desembolso Inicial: ${formatarMoeda(desembolsoTotalInicial)} <span style="font-size: 0.8rem; font-weight: 400; color: var(--gray); block-size: auto;"><br>(${formatarMoeda(parcelaInicialRegular)} + ${formatarMoeda(aporteExtra)} extra)</span>`;
+    document.getElementById('res-otimizado-juros').innerText = `Total Juros: ${formatarMoeda(totalJurosExtra)}`;
+
+    const jurosPoupados = totalJurosNormal - totalJurosExtra;
+    const tempoPoupado = prazoMeses - mesesComExtra;
+
+    document.getElementById('res-otimizado-tempo').innerHTML = `Quitação em: ${mesesComExtra} meses <br><strong style="color: var(--success);">Você poupou ${tempoPoupado} meses e ${formatarMoeda(jurosPoupados)}!</strong>`;
+    
+    // --- Geração do Gráfico Comparativo ---
+    const ctxAmortizacao = document.getElementById('chartAmortizacao').getContext('2d');
+    if (graficoAmortizacao != null) graficoAmortizacao.destroy();
+
+    const labelsEixoX = [];
+    const maxPontos = Math.max(dadosGraficoNormal.length, dadosGraficoExtra.length);
+    for (let i = 0; i < maxPontos; i++) {
+        labelsEixoX.push(`Ano ${i}`);
+    }
+
+    graficoAmortizacao = new Chart(ctxAmortizacao, {
+        type: 'line',
+        data: {
+            labels: labelsEixoX,
+            datasets: [
+                {
+                    label: `Curva Normal ${sistema} (S/ Aporte)`,
+                    data: dadosGraficoNormal,
+                    borderColor: '#EF4444',
+                    borderDash: [5, 5],
+                    tension: 0.1,
+                    fill: false
+                },
+                {
+                    label: `Curva Otimizada ${sistema} (C/ Aporte)`,
+                    data: dadosGraficoExtra,
+                    borderColor: '#4F46E5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    tension: 0.1,
+                    fill: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.dataset.label + ': ' + formatarMoeda(context.parsed.y);
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+    </script>
+</body>
+</html>
