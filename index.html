@@ -323,6 +323,11 @@
             <input type="date" id="data-transacao">
         </div>
 
+        <div class="input-group" style="display: flex; align-items: center; justify-content: space-between; background: var(--light); padding: 10px; border-radius: 8px; margin-top: 10px;">
+            <label style="margin-bottom: 0;">Repetir por quantos meses?</label>
+            <input type="number" id="recorrencia-transacao" value="1" min="1" max="60" style="width: 80px; text-align: center; border: 1px solid #D1D5DB; border-radius: 6px; padding: 6px;">
+        </div>
+
         <div class="input-group">
             <label>Descrição (Opcional)</label>
             <input type="text" id="descricao-transacao" placeholder="Ex: Conta de luz">
@@ -432,6 +437,7 @@ let graficoPizza = null;
 let graficoLinha = null;
 let graficoInvestimentos = null;
 let graficoAmortizacao = null;
+let todasTransacoesMemoria = [];
 
 // 2. Função para receber os dados banco e agrupar
 function atualizarGraficos(transacoes) {
@@ -675,38 +681,61 @@ async function salvarTransacao() {
     // 1. Pegar o usuário que está logado no momento
     const { data: { user } } = await supabaseClient.auth.getUser();
 
-    // 2. 
+    // 2. Captura os valores dos campos
     const tipo = document.getElementById('tipo').value;
     const valor = parseFloat(document.getElementById('valor-transacao').value);
     const categoria = document.getElementById('categoria').value;
     const tags = document.getElementById('tags-transacao').value;
     const data = document.getElementById('data-transacao').value;
     const descricao = document.getElementById('descricao-transacao').value;
+    
+    //Captura a quantidade de meses (se o campo não existir, assume 1)
+    const inputRecorrencia = document.getElementById('recorrencia-transacao');
+    const recorrencia = inputRecorrencia ? (parseInt(inputRecorrencia.value) || 1) : 1;
 
     if (!valor || !categoria || !data) {
         return alert("Por favor, preencha o valor, a categoria e a data.");
     }
 
-    // 3. Envia para a tabela 'transacoes' no Supabase
+    // 3. Cria uma lista vazia para guardar todas as repetições
+    const transacoesParaInserir = [];
+    const dataBase = new Date(data + 'T00:00:00'); // Garante que o fuso horário não mude o dia
+
+    // 4. laço de repetição cria as cópias jogando os meses para frente
+    for (let i = 0; i < recorrencia; i++) {
+        let novaData = new Date(dataBase);
+        novaData.setMonth(novaData.getMonth() + i); // Adiciona os meses
+        
+        // Formata de volta para YYYY-MM-DD
+        let dataFormatada = novaData.toISOString().split('T')[0];
+
+        // Adiciona um aviso na descrição (Ex: Netflix (1/12), Netflix (2/12)...)
+        let descFinal = descricao;
+        if (recorrencia > 1) {
+            descFinal = descricao ? `${descricao} (${i + 1}/${recorrencia})` : `Gasto Fixo (${i + 1}/${recorrencia})`;
+        }
+
+        transacoesParaInserir.push({
+            user_id: user.id, 
+            tipo: tipo,
+            valor: valor,
+            categoria: categoria,
+            tags: tags,
+            data: dataFormatada,
+            descricao: descFinal
+        });
+    }
+
+    // 5. Envia TUDO de uma vez para a tabela 'transacoes'
     const { error } = await supabaseClient
         .from('transacoes')
-        .insert([
-            {
-                user_id: user.id, 
-                tipo: tipo,
-                valor: valor,
-                categoria: categoria,
-                tags: tags,
-                data: data,
-                descricao: descricao
-            }
-        ]);
+        .insert(transacoesParaInserir);
 
     if (error) {
         alert("Erro ao salvar: " + error.message);
         console.error(error);
     } else {
-        alert("Transação salva com sucesso!");
+        alert(recorrencia > 1 ? `${recorrencia} lançamentos agendados com sucesso!` : "Transação salva com sucesso!");
         fecharModal();
         carregarDashboard();
         
@@ -715,6 +744,7 @@ async function salvarTransacao() {
         document.getElementById('categoria').value = '';
         document.getElementById('tags-transacao').value = '';
         document.getElementById('descricao-transacao').value = '';
+        if (inputRecorrencia) inputRecorrencia.value = '1'; // Reseta o contador para 1
     }
 }
 
@@ -732,6 +762,9 @@ async function carregarDashboard() {
         console.error("Erro ao buscar transações:", error);
         return;
     }
+
+    // Guardar na memória para usar no botão de repetir
+    todasTransacoesMemoria = transacoes;
 
     // Captura o mês e o ano do filtro logo no início para usar em todos os cálculos
     const mesFiltro = dataFiltro.getMonth();
@@ -790,8 +823,10 @@ async function carregarDashboard() {
                     <td style="padding: 12px; color: var(--primary); font-weight: 600;">
                         ${formatarMoeda(parseFloat(inv.valor_investido))}
                     </td>
-                    <td style="padding: 12px; text-align: right;">
-                        <button onclick="excluirInvestimento('${inv.id}')" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.2rem;" title="Excluir">🗑️</button>
+                    <td style="padding: 12px; display: flex; justify-content: flex-end;">
+                        <button onclick="excluirInvestimento('${inv.id}')" style="background: var(--light); border: 1px solid #E5E7EB; color: var(--danger); cursor: pointer; padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center;" title="Excluir Investimento">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2-2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
                     </td>
                 `;
                 tbodyInv.appendChild(tr);
@@ -938,8 +973,13 @@ async function carregarDashboard() {
                 <td style="padding: 12px; color: ${corValor}; font-weight: 600;">
                     ${sinal} ${formatarMoeda(parseFloat(t.valor))}
                 </td>
-                <td style="padding: 12px; text-align: right;">
-                    <button onclick="excluirTransacao('${t.id}')" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.2rem;" title="Excluir">🗑️</button>
+                <td style="padding: 12px; text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                    <button onclick="repetirTransacao('${t.id}')" style="background: var(--light); border: 1px solid #E5E7EB; color: var(--primary); cursor: pointer; padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center;" title="Duplicar Transação">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                    <button onclick="excluirTransacao('${t.id}')" style="background: var(--light); border: 1px solid #E5E7EB; color: var(--danger); cursor: pointer; padding: 6px 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center;" title="Excluir Transação">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2-2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -992,6 +1032,31 @@ async function excluirInvestimento(idInvestimento) {
         carregarDashboard();
     }
 }
+
+// --- Função para Repetir/Duplicar Transação ---
+function repetirTransacao(id) {
+    // 1. Busca a transação completa na nossa memória
+    const t = todasTransacoesMemoria.find(x => x.id === id);
+    if (!t) return;
+
+    // 2. Abre a janela modal
+    document.getElementById('modal-transacao').classList.remove('hidden');
+    
+    // 3. Preenche o tipo e força a atualização da lista de categorias
+    document.getElementById('tipo').value = t.tipo;
+    atualizarCategorias(); 
+
+    // 4. Preenche os dados copiados
+    document.getElementById('valor-transacao').value = t.valor;
+    document.getElementById('categoria').value = t.categoria;
+    document.getElementById('tags-transacao').value = t.tags || '';
+    document.getElementById('descricao-transacao').value = t.descricao || '';
+    
+    // 5. Preenche a data com o dia de HOJE, para ficar mais rápido de ajustar
+    const hoje = new Date().toISOString().split('T')[0];
+    document.getElementById('data-transacao').value = hoje;
+}
+
 
 // --- Função para Fazer Logout ---
 async function fazerLogout() {
