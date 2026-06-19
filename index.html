@@ -98,7 +98,8 @@
             <div class="nav-item active" id="menu-dashboard" onclick="mudarAba('dashboard')">Dashboard</div>
             <div class="nav-item" id="menu-investimentos" onclick="mudarAba('investimentos')">Investimentos</div>
             <div class="nav-item" id="menu-relatorios" onclick="mudarAba('relatorios')">Relatórios</div>
-            
+            <div class="nav-item" id="menu-configuracoes" onclick="mudarAba('configuracoes')">Configurações</div>
+
             <div class="nav-item" onclick="fazerLogout()" style="color: var(--danger); margin-top: auto; border-top: 1px solid #E5E7EB; padding-top: 15px;">
                 🚪 Sair da Conta
             </div>
@@ -285,6 +286,29 @@
                             <canvas id="chartAmortizacao"></canvas>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div id="aba-configuracoes" class="hidden">
+                <header>
+                    <h2>Configurações</h2>
+                </header>
+
+                <div style="background: var(--white); padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 30px; max-width: 500px;">
+                    <h3 style="margin-bottom: 5px; color: var(--dark);">Perfil</h3>
+                    <p style="color: var(--gray); font-size: 0.9rem; margin-bottom: 25px;">Gerencie suas informações pessoais e de exibição.</p>
+
+                    <div class="input-group">
+                        <label>E-mail (Acesso)</label>
+                        <input type="email" id="config-email" disabled style="background-color: #F9FAFB; color: var(--gray); cursor: not-allowed; border: 1px solid #E5E7EB;">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Nome de Exibição</label>
+                        <input type="text" id="config-nome" placeholder="Como você prefere ser chamado?">
+                    </div>
+
+                    <button class="btn" style="width: 100%; margin-top: 15px;" onclick="salvarPerfil()">Salvar Alterações</button>
                 </div>
             </div>
 
@@ -751,6 +775,8 @@ async function salvarTransacao() {
 async function carregarDashboard() {
     console.log("A buscar dados financeiros...");
 
+    carregarPerfil();
+
     const formatarMoeda = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
     // 1. Pede ao Supabase todas as transações do utilizador logado
@@ -1137,11 +1163,13 @@ function mudarAba(nomeDaAba) {
     document.getElementById('aba-dashboard').classList.add('hidden');
     document.getElementById('aba-investimentos').classList.add('hidden');
     document.getElementById('aba-relatorios').classList.add('hidden');
+    document.getElementById('aba-configuracoes').classList.add('hidden'); 
     
     // Remove o destaque de todos os menus
     document.getElementById('menu-dashboard').classList.remove('active');
     document.getElementById('menu-investimentos').classList.remove('active');
     document.getElementById('menu-relatorios').classList.remove('active');
+    document.getElementById('menu-configuracoes').classList.remove('active'); 
 
     // Mostra apenas a aba e o menu solicitados
     document.getElementById('aba-' + nomeDaAba).classList.remove('hidden');
@@ -1332,6 +1360,40 @@ function calcularAmortizacao() {
             }
         }
     });
+}
+
+// --- Funções de Perfil (Configurações) ---
+
+// Função  busca os dados quando entra no sistema
+async function carregarPerfil() {
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    
+    if (user) {
+        // Preenche o campo de e-mail travado
+        document.getElementById('config-email').value = user.email;
+        
+        // Puxa o nome caso a pessoa já tenha salvo antes 
+        if (user.user_metadata && user.user_metadata.nome) {
+            document.getElementById('config-nome').value = user.user_metadata.nome;
+        }
+    }
+}
+
+// Função botão "Salvar Alterações"
+async function salvarPerfil() {
+    const novoNome = document.getElementById('config-nome').value;
+
+    // Atualiza os metadados do usuário no Supabase
+    const { data, error } = await supabaseClient.auth.updateUser({
+        data: { nome: novoNome }
+    });
+
+    if (error) {
+        alert("Erro ao salvar perfil: " + error.message);
+        console.error(error);
+    } else {
+        alert("Perfil atualizado com sucesso!");
+    }
 }
 
     </script>
